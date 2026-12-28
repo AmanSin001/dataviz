@@ -320,8 +320,8 @@ export interface HierarchyTreeItem {
   /** The part of `value` of the comparison profile, in a diff profile (`HierarchyNode.valueRight`). */
   valueRight?: number;
   itemStyle?: { color: string };
-  /** Sunburst only: contrast text for the node color (see `getSunburstSeries`). */
-  label?: { color: string };
+  /** Contrast text for the node color. A sunburst also has the lines that fit the arc (see `fitSunburstLabels`). */
+  label?: { color?: string; show?: boolean; formatter?: () => string };
   children?: HierarchyTreeItem[];
   /** The value of the parent node, for the share of the parent in the tooltip. */
   parentValue?: number;
