@@ -9368,6 +9368,13 @@
           "additionalProperties": false
         }
       },
+      {
+        "path": "custom.axisReverse",
+        "description": "Reverse the direction of the parallel axis of this field. No effect on a radar.",
+        "tier": "default",
+        "default": false,
+        "schema": { "type": "boolean" }
+      },
       { "path": "unit", "description": "Standard options: Unit", "tier": "default", "schema": { "type": "string" } },
       {
         "path": "min",
@@ -9668,6 +9675,13 @@
           "required": ["tooltip", "viz", "legend"],
           "additionalProperties": false
         }
+      },
+      {
+        "path": "custom.axisReverse",
+        "description": "Reverse the direction of the parallel axis of this field. No effect on a radar.",
+        "tier": "default",
+        "default": false,
+        "schema": { "type": "boolean" }
       },
       { "path": "unit", "description": "Standard options: Unit", "tier": "default", "schema": { "type": "string" } },
       {
