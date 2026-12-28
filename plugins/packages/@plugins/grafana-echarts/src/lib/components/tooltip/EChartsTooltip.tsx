@@ -485,6 +485,8 @@ export const EChartsTooltip: React.FC<Props> = ({
                 model.exemplar != null ? maxHeight != null : isTooltipScrollable({ mode: displayMode, maxHeight })
               }
               maxHeight={maxHeight}
+              histogram={model.histogram}
+              colorScale={model.colorScale}
             />
           )}
           {footer}
