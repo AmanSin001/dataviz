@@ -85,7 +85,7 @@ export const LEFT_OUT: Record<string, string> = {
 const string: ValueSchema = { type: 'string' };
 const number: ValueSchema = { type: 'number' };
 const boolean: ValueSchema = { type: 'boolean' };
-const object = (properties: Record<string, ValueSchema>, required: string[] = []): ValueSchema => ({
+export const object = (properties: Record<string, ValueSchema>, required: string[] = []): ValueSchema => ({
   type: 'object',
   properties,
   ...(required.length > 0 && { required }),
@@ -352,7 +352,7 @@ type Item = Pick<PanelOptionsEditorItem, 'name' | 'description' | 'category'> & 
 };
 
 /** The schema that the standard editor of an option gives, or `undefined` for an editor with no known values. */
-function editorSchema({ editor, settings = {} }: Item): ValueSchema | undefined {
+export function editorSchema({ editor, settings = {} }: Item): ValueSchema | undefined {
   // `fillStandardRegistries` gives each standard editor its id as the `displayName`.
   const kind = typeof editor === 'function' && 'displayName' in editor ? editor.displayName : undefined;
   switch (kind) {
