@@ -79,6 +79,8 @@ export interface EChartsTooltipController {
   reportTrigger: (trigger: EChartsTooltipTrigger) => void;
   /** Dismiss a pinned tooltip (used by the overlay's close affordances). */
   dismiss: () => void;
+  /** The pointer is on the tooltip (`true`), or left it. Keeps the tooltip of an annotation open under the pointer. */
+  hold: (held: boolean) => void;
   /**
    * The cursor's last position in canvas coordinates, or `null` before the first
    * pointer event. Tooltip formatters that need the hovered time read this,

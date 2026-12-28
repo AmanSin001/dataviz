@@ -174,6 +174,7 @@ export const EChart: React.FC<Props> = ({
     reportTrigger: reportTooltipTrigger,
     state: tooltipState,
     dismiss: dismissTooltip,
+    hold: holdTooltip,
     getPointerOffset,
     pinAt: pinTooltipAt,
     showSynced,
@@ -286,6 +287,8 @@ export const EChart: React.FC<Props> = ({
     plotHeight,
     plotTop,
     rebuildOnResize: rebuildOnResize || viewport !== undefined,
+    // Not for a chart with only a viewport (the flame graph): it does not read the grid width.
+    measureGrid: rebuildOnResize,
     viewRoot,
     tooltipSink,
     tooltipPointerTime: getTooltipPointerTime,
@@ -508,6 +511,7 @@ export const EChart: React.FC<Props> = ({
           dismiss={dismissTooltip}
           annotate={canAnnotate ? annotateFromTooltip : undefined}
           editAnnotation={editAnnotationFromTooltip}
+          hold={holdTooltip}
           mode={tooltipMode}
           maxWidth={chartContext.options.tooltip?.maxWidth}
           maxHeight={chartContext.options.tooltip?.maxHeight}
