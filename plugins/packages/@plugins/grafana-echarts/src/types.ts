@@ -659,6 +659,14 @@ export interface PanelOptions
   radarSplitNumber?: number;
 
   /**
+   * Radar tick labels (Advanced; ECharts `radar.indicator.name`): the maximum
+   * of each axis, with the unit of its field, as a second line of the axis name.
+   * Off/unset shows none. See
+   * `getRadarComponent`.
+   */
+  radarTickLabels?: boolean;
+
+  /**
    * Parallel (multivariate) smooth lines (Default tier; ECharts `series.smooth`):
    * curve each polyline through its axis crossings rather than drawing straight
    * segments. Off/unset draws straight segments (unchanged). See `buildParallelOption`.

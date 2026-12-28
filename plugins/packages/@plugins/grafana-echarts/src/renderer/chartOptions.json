@@ -9297,6 +9297,13 @@
         "schema": { "type": "integer", "minimum": 1, "maximum": 20 }
       },
       {
+        "path": "radarTickLabels",
+        "description": "Advanced. Show the maximum of each axis, with the unit of its field.",
+        "tier": "advanced",
+        "default": false,
+        "schema": { "type": "boolean" }
+      },
+      {
         "path": "animation.enabled",
         "description": "Advanced. Animate on load and update. Off by default; costly on large datasets",
         "tier": "advanced",
@@ -9564,7 +9571,7 @@
       {
         "name": "radar",
         "description": "One polygon for each row",
-        "options": { "radarFillArea": true, "radarShape": "polygon" }
+        "options": { "radarFillArea": true, "radarShape": "polygon", "radarTickLabels": false }
       }
     ]
   },
