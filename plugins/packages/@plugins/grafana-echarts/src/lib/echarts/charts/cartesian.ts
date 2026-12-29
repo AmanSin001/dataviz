@@ -40,6 +40,7 @@ import {
   getBoxplotDataIssue,
   getCandlestickDataIssue,
   multiValueCartesianToEChartsOption,
+  multiValueSpans,
   resolveMultiValueSources,
 } from 'lib/echarts/converters/multiValueCartesian';
 import { applyFillBelowTo, resolveFillBelowTo } from 'lib/echarts/converters/fillBelowTo';
@@ -48,6 +49,7 @@ import {
   getDrawnSeries,
   isTimeSeriesStacked,
   timeSeriesHoverPoints,
+  timeSeriesSpans,
   timeSeriesSyncedSeries,
   timeSeriesToEChartsOption,
 } from 'lib/echarts/converters/timeSeries';
@@ -96,6 +98,7 @@ import { getTimeXTicks } from 'lib/echarts/axes/timeXTicks';
 import { getTimeAxisLabelFormatter, isUtcTimeZone } from 'lib/grafana/timeAxisFormat';
 import { readAnnotationDisplay, readAnnotations, type ResolvedAnnotation } from 'lib/grafana/annotations';
 import { type FieldTypedDataFrame } from 'lib/grafana/types';
+import { findOutsideDataRange } from 'lib/grafana/time/outsideRange';
 import { type PanelOptions } from 'types';
 import { buildTimeAnnotationSeries, getAnnotationLaneMargin } from './annotations';
 import {
@@ -830,6 +833,15 @@ export const cartesianChartModule: ChartModule = {
       rowOptions: { sort: ctx.options.tooltip?.sort, hideZeros: ctx.options.tooltip?.hideZeros },
       timeZone: ctx.timeZone,
     }));
+  },
+
+  getOutsideDataRange(ctx: CartesianContext) {
+    const seriesType = ctx.seriesType;
+    if (isHistogramPanel(ctx)) {
+      return undefined;
+    }
+    const spans = isMultiValueSeriesType(seriesType) ? multiValueSpans({ ...ctx, seriesType }) : timeSeriesSpans(ctx);
+    return findOutsideDataRange(spans, ctx.timeRange);
   },
 
   getNavPoints(ctx: CartesianContext, plot) {

@@ -11,6 +11,7 @@ import {
   buildBinnedHeatmapOption,
   getBinnedHeatmapSelection,
   getBinnedHeatmapSyncedTooltip,
+  getOutsideHeatmapRange,
   getOverlayFrames,
 } from './binnedHeatmap';
 import { buildMatrixHeatmapOption } from './matrixHeatmap';
@@ -36,6 +37,12 @@ export const heatmapChartModule: ChartModule = {
   getDataIssue(ctx) {
     return getHeatmapIssue(ctx.frames, ctx.options.heatmapLayout ?? heatmapLayoutDefault);
   },
+
+  getOutsideDataRange(ctx: ChartContext<HeatmapSeriesType>) {
+    const layout = ctx.options.heatmapLayout ?? heatmapLayoutDefault;
+    return layout === 'matrix' ? undefined : getOutsideHeatmapRange(ctx);
+  },
+
   buildLegendItems(ctx, calcs) {
     return buildBinnedHeatmapLegendItems(ctx, calcs);
   },
