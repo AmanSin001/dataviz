@@ -87,8 +87,8 @@ type BinnedHeatmapSeries = Exclude<NonNullable<EChartBinnedHeatmapOption['series
  * band, as core Heatmap (`canvasRegionRendering={false}`): a band changes the cell colors.
  * https://github.com/grafana/grafana/blob/main/public/app/plugins/panel/heatmap/HeatmapPanel.tsx
  */
-const buildAnnotationSeries = (ctx: ChartContext<HeatmapSeriesType>) =>
-  buildTimeAnnotationSeries(ctx, { regionOpacity: 0 });
+const buildAnnotationSeries = (ctx: ChartContext<HeatmapSeriesType>, plotWidth: number | undefined) =>
+  buildTimeAnnotationSeries(ctx, { regionOpacity: 0 }, plotWidth);
 
 /**
  * The exemplar markers, as core Heatmap. A calculated heatmap shows them at their values, as core.
@@ -153,11 +153,13 @@ export function buildBinnedHeatmapLegendItems(ctx: ChartContext, calcs: string[]
  */
 export function buildBinnedHeatmapOption(
   ctx: ChartContext<HeatmapSeriesType>,
-  { isGrafanaLegend, plotWidth, plotHeight }: BaseOptionParts
+  { isGrafanaLegend, plotWidth, plotHeight, gridWidth }: BaseOptionParts
 ): EChartBinnedHeatmapOption | null {
   const { theme, options, seriesType, formatValue, timeZone } = ctx;
   const placement = options.heatmapColorScale?.placement ?? 'right';
   const { overlayFrames, heatmapSourceFrames, heatmap } = splitFrames(ctx);
+  // Before the first draw, the grid width is not known. The chart width is the nearest value.
+  const annotationWidth = gridWidth ?? plotWidth;
   const cartSeries = timeSeriesToEChartsOption({ ...ctx, seriesType, frames: overlayFrames }) ?? [];
 
   const axisStyle = getCartesianAxisStyle(theme);
@@ -172,7 +174,15 @@ export function buildBinnedHeatmapOption(
     // Source frames present but no cells means every series was hidden via the
     // legend (its numeric fields are stripped). Keep the axes and render an empty
     // plot (matches core Grafana), mirroring the cartesian family.
-    return buildEmptyBinnedHeatmapOption(ctx, axisStyle, yAxisLayout, isGrafanaLegend, placement, plotWidth);
+    return buildEmptyBinnedHeatmapOption(
+      ctx,
+      axisStyle,
+      yAxisLayout,
+      isGrafanaLegend,
+      placement,
+      plotWidth,
+      annotationWidth
+    );
   }
 
   // Overlay value axes: one per distinct unit, honoring per-field Left/Right/Hidden
@@ -212,7 +222,16 @@ export function buildBinnedHeatmapOption(
   const layered: PanelOptions = large
     ? { ...options, zLevel: { series: LARGE_MODE_ZLEVEL, axis: LARGE_MODE_ZLEVEL, ...options.zLevel } }
     : options;
-  const series = buildSeries(heatmap, ctx, layered, cartSeries, overlayAxes, large ? visualMap : undefined, tooltip);
+  const series = buildSeries(
+    heatmap,
+    ctx,
+    layered,
+    cartSeries,
+    overlayAxes,
+    large ? visualMap : undefined,
+    tooltip,
+    annotationWidth
+  );
   const yAxisStyle = mergeAxisStyle<CartesianAxisOption>({}, axisStyle, yAxisLayout.axis);
   const yAxis = buildYAxisOption(heatmap, yAxisStyle, layered, overlayAxes, plotHeight);
   const grid = buildGridOption(isGrafanaLegend, options, overlayAxes, placement, yAxisLayout.space);
@@ -323,7 +342,8 @@ function buildEmptyBinnedHeatmapOption(
   yAxisLayout: BinnedHeatmapYAxisLayout,
   isGrafanaLegend: boolean,
   placement: HeatmapColorScalePlacement,
-  plotWidth: number | undefined
+  plotWidth: number | undefined,
+  annotationWidth: number | undefined
 ): EChartBinnedHeatmapOption {
   const { options } = ctx;
 
@@ -338,7 +358,7 @@ function buildEmptyBinnedHeatmapOption(
     grid: getHeatmapGrid(placement, isGrafanaLegend ? undefined : options.legend, undefined, yAxisLayout.space),
     xAxis,
     yAxis,
-    series: buildAnnotationSeries(ctx),
+    series: buildAnnotationSeries(ctx, annotationWidth),
   };
 }
 
@@ -410,7 +430,8 @@ const buildSeries = (
   overlayAxes: CartesianYAxes | undefined,
   /** The color scale, when the cell layer draws in large mode. */
   largeModeScale: VisualMapComponentOption | undefined,
-  tooltipCtx: BinnedHeatmapTooltipContext
+  tooltipCtx: BinnedHeatmapTooltipContext,
+  annotationWidth: number | undefined
 ) => {
   const series: BinnedHeatmapSeries[] = [];
   series.push(
@@ -431,7 +452,7 @@ const buildSeries = (
   // The exemplar and annotation series go last, so the index of the cells and of each overlay series does not
   // change. The annotation lines draw over the markers, as core.
   if (heatmap.xIsTime) {
-    series.push(...buildExemplarSeries(ctx, heatmap), ...buildAnnotationSeries(ctx));
+    series.push(...buildExemplarSeries(ctx, heatmap), ...buildAnnotationSeries(ctx, annotationWidth));
   }
   return series;
 };
