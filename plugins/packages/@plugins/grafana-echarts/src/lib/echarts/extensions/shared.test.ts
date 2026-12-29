@@ -1,7 +1,7 @@
 import * as core from 'echarts/core';
 import { LabelLayout } from 'echarts/features';
 import { initializeECharts } from './initializeECharts';
-import { defaultExtensions, defaultModules } from './defaults';
+import { defaultExtensions, defaultModules } from './shared';
 import * as reveal from './reveal';
 
 function makeRuntime() {
@@ -24,15 +24,8 @@ describe('initializeECharts', () => {
     for (const { runtime, calls } of [makeRuntime(), makeRuntime()]) {
       initializeECharts(runtime, defaultModules, defaultExtensions);
       expect(runtime.use).toHaveBeenCalledWith(expect.arrayContaining([LabelLayout]));
-      expect(calls).toEqual([
-        'series:layoutlabels',
-        'use',
-        'series:layoutlabels',
-        'series:afterupdate',
-        'series:beforeupdate',
-        'series:beforeupdate',
-      ]);
-      expect(runtime.graphic.registerShape).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['series:layoutlabels', 'use', 'series:layoutlabels']);
+      expect(runtime.graphic.registerShape).not.toHaveBeenCalled();
     }
   });
 
