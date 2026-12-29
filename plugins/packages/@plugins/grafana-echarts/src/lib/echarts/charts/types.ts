@@ -366,12 +366,15 @@ export interface ChartNotice {
  * entry when the series focus already reaches the other marks.
  * https://echarts.apache.org/en/api.html#action.highlight
  */
-export interface LegendHighlightTarget {
-  /** `'node'` / `'edge'` for graph-like series; omit for single-table series. */
-  dataType?: 'node' | 'edge';
-  /** Rows within that table. Batched, since ECharts accepts an array. */
-  dataIndex: number[];
-}
+export type LegendHighlightTarget =
+  | {
+      /** `'node'` / `'edge'` for graph-like series; omit for single-table series. */
+      dataType?: 'node' | 'edge';
+      /** Rows within that table. Batched, since ECharts accepts an array. */
+      dataIndex: number[];
+    }
+  /** All marks of the series, for a chart with one series for each legend row. */
+  | { seriesName: string };
 
 /**
  * How the panel's own zoom buttons reach a family's view — see `ChartZoomControls`.
@@ -504,7 +507,8 @@ export interface ChartModule {
   /**
    * Chart items to emphasise while the legend row labelled `label` is hovered —
    * see {@link LegendHighlightTarget}. Optional; families that omit it get no
-   * legend hover emphasis. Relations and multivariate implement it.
+   * legend hover emphasis. Relations, multivariate and cartesian implement it.
+   * A cartesian mark publishes its series only when this gives a target (`useSeriesHover`).
    */
   getLegendHighlightTargets?(ctx: ChartContext, label: string): LegendHighlightTarget[];
 
