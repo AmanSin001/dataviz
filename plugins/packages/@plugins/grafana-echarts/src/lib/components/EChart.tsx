@@ -191,6 +191,7 @@ export const EChart: React.FC<Props> = ({
     state: tooltipState,
     dismiss: dismissTooltip,
     hold: holdTooltip,
+    openOneClickLink,
     getPointerOffset,
     pinAt: pinTooltipAt,
     showSynced,
@@ -452,8 +453,8 @@ export const EChart: React.FC<Props> = ({
   // The pin navigation and the y range select are for a cartesian chart with one value for each point.
   const touchNav = cartesian && !isMultiValueSeriesType(chartContext.seriesType);
   const touchTooltip = useMemo(
-    () => ({ state: tooltipState, pinAt: pinTooltipAt, dismiss: dismissTooltip }),
-    [tooltipState, pinTooltipAt, dismissTooltip]
+    () => ({ state: tooltipState, pinAt: pinTooltipAt, dismiss: dismissTooltip, openOneClickLink }),
+    [tooltipState, pinTooltipAt, dismissTooltip, openOneClickLink]
   );
   const touchTime = useMemo(
     () =>
