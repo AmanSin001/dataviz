@@ -34,7 +34,7 @@ const fullOptions = () => ({
     axisWidth: 40,
     axisLabel: 'Latency',
   },
-  rowsFrame: { layout: 'auto', yBucketScale: { type: 'log', log: 10 }, value: 'Requests' },
+  rowsFrame: { layout: 'ge', yBucketScale: { type: 'log', log: 10 }, value: 'Requests' },
   color: {
     mode: 'opacity',
     fill: 'dark-red',
@@ -80,7 +80,7 @@ describe('heatmapAdapter.translate', () => {
         axisLabel: 'Latency',
         reverse: true,
       },
-      rowsFrame: { yBucketScale: { type: 'log', log: 10 }, value: 'Requests' },
+      rowsFrame: { layout: 'ge', yBucketScale: { type: 'log', log: 10 }, value: 'Requests' },
       color: {
         mode: 'opacity',
         fill: 'dark-red',
@@ -154,7 +154,7 @@ describe('heatmapAdapter.translate', () => {
   });
 
   it('leaves out an option with no key that the heatmap panel reads', () => {
-    expect(translate({ rowsFrame: { layout: 'auto' } }).options).toEqual({});
+    expect(translate({ yAxis: { axisGridShow: false } }).options).toEqual({});
   });
 
   // The heatmap panel ignores an option that it does not register.
@@ -182,6 +182,7 @@ describe('heatmapCapability', () => {
       'filterValues',
       'yAxis',
       'rowsFrame',
+      'rowsFrame.layout',
       'rowsFrame.value',
       'color',
       'tooltip',
