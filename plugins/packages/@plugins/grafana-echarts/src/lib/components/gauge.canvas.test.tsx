@@ -1,6 +1,6 @@
 import { createTheme, ThresholdsMode } from '@grafana/data';
 import { normalizeCanvasEvents } from 'test/canvas';
-import { gaugeFieldConfig, gaugeFrame, renderGauge } from 'test/gaugeCanvas';
+import { gaugeFieldConfig, gaugeFrame, longNamesFrame, renderGauge } from 'test/gaugeCanvas';
 import { height, width } from 'test/panel';
 
 // Gauge canvas snapshots. Each case renders the real panel with the gauge family and pins the draw calls of the
@@ -110,6 +110,13 @@ describe('gauge canvas renders', () => {
 
     it('four circles in a grid', async () => {
       const { defaultEvents, seriesEvents } = await renderGauge(fourValues(), { shape: 'circle' });
+      expect(normalizeCanvasEvents(seriesEvents)).toMatchCanvasSnapshot(defaultEvents, size);
+    });
+  });
+
+  describe('long names', () => {
+    it.each(['gauge', 'circle'] as const)('cuts each long name inside its gauge: %s', async (shape) => {
+      const { defaultEvents, seriesEvents } = await renderGauge([longNamesFrame()], { shape });
       expect(normalizeCanvasEvents(seriesEvents)).toMatchCanvasSnapshot(defaultEvents, size);
     });
   });

@@ -186,8 +186,10 @@ describe('the state of a gauge draw', () => {
   /** The center and the radius of each gauge series that the chart in `el` draws. */
   const gaugeGeometry = (el: HTMLElement) => {
     const chart = getInstanceByDom(el.querySelector('[_echarts_instance_]') as HTMLElement)!;
-    const series = chart.getOption().series as Array<{ center: number[]; radius: number }>;
-    return series.map(({ center, radius }) => [...center, radius]);
+    const series = chart.getOption().series as Array<{ type: string; center: number[]; radius: number }>;
+    // Without the pointer targets of the gauges with a cut name.
+    const gauges = series.filter(({ type }) => type === 'gauge');
+    return gauges.map(({ center, radius }) => [...center, radius]);
   };
 
   // `ready` alone shows only that the draw did not throw (`state.5`). The geometry shows that the gauges draw.

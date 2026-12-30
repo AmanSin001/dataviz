@@ -17,6 +17,7 @@ import {
   type GaugeItem,
   type GaugeStyle,
   getGaugeAngles,
+  type GaugeHitTarget,
   getGaugeHitSeries,
   getGaugeSeries,
 } from 'lib/echarts/options/gauge';
@@ -29,6 +30,8 @@ import {
   layoutGaugeText,
   resolveGaugeTextParts,
 } from 'lib/grafana/gauge/layout';
+import { measureTextWidth } from 'lib/grafana/fitFontSize';
+import { SILENT_TOOLTIP_CHROME } from 'lib/echarts/tooltip/option';
 import { layoutRepeaterCells, type RepeaterCell } from 'lib/grafana/repeater/layout';
 import { getStatAccessibleText } from 'lib/grafana/stat/accessibleText';
 import { type PanelOptions } from 'types';
@@ -135,6 +138,15 @@ function layoutGaugeItems(
   });
 }
 
+/** The name of a gauge, when it is wider than its space and ECharts cuts it. */
+function getCutName({ value, text }: GaugeItem, fontFamily: string): string | undefined {
+  if (!text.name) {
+    return undefined;
+  }
+  const width = measureTextWidth({ text: value.name, fontSize: text.name.fontSize, fontFamily });
+  return width !== undefined && width > text.name.width ? value.name : undefined;
+}
+
 export const gaugeChartModule: ChartModule = {
   // A gauge shows its name in its center, so the panel has no legend.
   legend: { ...DEFAULT_CHART_LEGEND, showLegend: false },
@@ -146,8 +158,10 @@ export const gaugeChartModule: ChartModule = {
     return getGaugeIssue(ctx.frames);
   },
 
-  // Core Gauge has no tooltip.
-  getTooltipOption: () => ({ show: false }),
+  // As core Gauge, the only tooltip is the full name of a gauge with a cut name (`getGaugeHitSeries`). The empty
+  // `formatter` gives no tooltip to the other series.
+  // https://echarts.apache.org/en/option.html#tooltip.formatter
+  getTooltipOption: () => ({ show: true, trigger: 'item', formatter: () => '', ...SILENT_TOOLTIP_CHROME }),
 
   // The name and the value of each gauge, which core Gauge has as SVG text.
   getAccessibleText(ctx) {
@@ -178,14 +192,19 @@ export const gaugeChartModule: ChartModule = {
     const showValue = resolveGaugeTextParts(render.textMode, values.length, false).showValue;
     const style = resolveGaugeStyle(ctx.theme, showValue);
     const context = { angles: getGaugeAngles(render.shape), style, zlevel: ctx.options.zLevel?.series };
-    // The cell of each value with data links. A panel with no link gets no pointer target series.
-    const linked = cells.map((cell, index) => (getDisplayLinks(displays[index]).length > 0 ? cell : undefined));
+    const items = layoutGaugeItems(values, cells, render, style.fontFamily);
+    // The cell of each value with data links or a cut name. With no such value, there is no pointer target series.
+    const targets = items.map((item, index): GaugeHitTarget | undefined => {
+      const cutName = getCutName(item, style.fontFamily);
+      const isLinked = getDisplayLinks(displays[index]).length > 0;
+      return cutName !== undefined || isLinked ? { cell: cells[index], cutName } : undefined;
+    });
 
     return {
       ...createBaseOptions(),
       series: [
-        ...(linked.some(Boolean) ? [getGaugeHitSeries(linked, context.zlevel)] : []),
-        ...layoutGaugeItems(values, cells, render, style.fontFamily).flatMap((item) => getGaugeSeries(item, context)),
+        ...(targets.some(Boolean) ? [getGaugeHitSeries(targets, context.zlevel, ctx.tooltipSink)] : []),
+        ...items.flatMap((item) => getGaugeSeries(item, context)),
       ],
     };
   },

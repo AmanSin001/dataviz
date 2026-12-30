@@ -62,6 +62,8 @@ import { EChartsTooltip } from './tooltip/EChartsTooltip';
 import { useEChartsTooltip } from './tooltip/useEChartsTooltip';
 
 const ignoreTimeRange = () => {};
+/** A click on a gauge opens its data links, and does not pin the tooltip with its full name. */
+const noPinAnywhere = () => true;
 
 interface Props {
   chartContext: ChartContext;
@@ -206,7 +208,7 @@ export const EChart: React.FC<Props> = ({
     hideSynced,
   } = useEChartsTooltip(isPreview ? null : chart, panelDOMRef, {
     series: proximitySeries,
-    noPinAt: onYAxisLabels,
+    noPinAt: chartContext.family === 'gauge' ? noPinAnywhere : onYAxisLabels,
     pointerTooltip,
   });
   // A theme river hovers a whole layer, so the item params cannot say which point

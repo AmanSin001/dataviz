@@ -973,6 +973,9 @@ export function useEChartsTooltip(
       if (isAnnotationGesture(params.event?.event) || isDrillDown(params) || pressedLink) {
         return;
       }
+      if (params.event && proximityRef.current.noPinAt?.(params.event.offsetX, params.event.offsetY)) {
+        return;
+      }
       const cur = latestRef.current;
       // The ZRender click runs first and may already have pinned this same user
       // click, from the proximity-focused point — which outranks whichever

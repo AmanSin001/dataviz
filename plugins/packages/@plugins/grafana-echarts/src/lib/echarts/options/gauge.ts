@@ -6,6 +6,8 @@ import { type GaugeValue, type GaugeValueAffixes } from 'lib/echarts/converters/
 import { getStatHitElement } from 'lib/echarts/options/stat';
 import { type GaugeGeometry, type GaugeTextLayout, type GaugeValueTextLine } from 'lib/grafana/gauge/layout';
 import { type RepeaterCell } from 'lib/grafana/repeater/layout';
+import { seriesTooltip } from 'lib/echarts/tooltip/option';
+import { type TooltipSink } from 'lib/echarts/tooltip/types';
 
 /** The start and end of the arc, in the degrees of ECharts: 0 is to the right, and the angle grows to the left. */
 export interface GaugeAngles {
@@ -159,6 +161,10 @@ export function getGaugeBarSeries(item: GaugeItem, { angles, style, zlevel }: Ga
           fontSize: text.name.fontSize,
           fontFamily: style.fontFamily,
           color: style.nameTextColor,
+          // https://echarts.apache.org/en/option.html#series-gauge.title.overflow
+          width: text.name.width,
+          overflow: 'truncate',
+          ellipsis: '…',
         }
       : { show: false },
     data: [
@@ -167,25 +173,41 @@ export function getGaugeBarSeries(item: GaugeItem, { angles, style, zlevel }: Ga
   };
 }
 
+/** The pointer target of one gauge. */
+export interface GaugeHitTarget {
+  cell: RepeaterCell;
+  /** The full name, when the gauge shows only a part of it. A hover of the gauge shows it. */
+  cutName?: string;
+}
+
 /**
- * The pointer targets of the gauges with data links: one data item for each value, and the invisible rectangle
- * of its cell for a value with links (`cells` has no cell for a value with no link). The series is above the
+ * The pointer targets of the gauges with data links or with a cut name: one data item for each value, and the
+ * invisible rectangle of its cell (`targets` has no target for a value that needs none). The series is above the
  * gauge series, so a click in a cell gives the `dataIndex` of its value. It must be the first series
  * (`useDataLinkClicks`).
  * https://echarts.apache.org/en/option.html#series-custom.z
  */
-export function getGaugeHitSeries(cells: Array<RepeaterCell | undefined>, zlevel?: number): CustomSeriesOption {
+export function getGaugeHitSeries(
+  targets: Array<GaugeHitTarget | undefined>,
+  zlevel?: number,
+  tooltipSink?: TooltipSink
+): CustomSeriesOption {
   return {
     type: 'custom',
     coordinateSystem: 'none',
     zlevel,
     // A gauge series has the z of 2.
     z: 3,
-    data: cells.map((_, index) => index),
+    data: targets.map((_, index) => index),
     renderItem: (params) => {
-      const cell = cells[params.dataIndex];
-      return cell && getStatHitElement(cell);
+      const target = targets[params.dataIndex];
+      return target && getStatHitElement(target.cell);
     },
+    // An empty model shows no tooltip.
+    tooltip: seriesTooltip((params) => {
+      const { dataIndex } = Array.isArray(params) ? params[0] : params;
+      return { header: { label: targets[dataIndex]?.cutName ?? '', value: '' }, rows: [] };
+    }, tooltipSink),
   };
 }
 

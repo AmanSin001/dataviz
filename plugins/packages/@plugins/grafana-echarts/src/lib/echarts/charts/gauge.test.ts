@@ -154,9 +154,9 @@ describe('gaugeChartModule', () => {
     });
   });
 
-  it('has no legend and no tooltip, as core Gauge', () => {
+  it('has no legend, as core Gauge, and a tooltip only for a cut name', () => {
     expect(gaugeChartModule.legend.showLegend).toBe(false);
     expect(gaugeChartModule.buildLegendItems(makeContext(), [])).toEqual([]);
-    expect(gaugeChartModule.getTooltipOption?.(makeContext())).toEqual({ show: false });
+    expect(gaugeChartModule.getTooltipOption?.(makeContext())).toMatchObject({ show: true, trigger: 'item' });
   });
 });

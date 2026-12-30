@@ -57,6 +57,18 @@ export const gaugeFrame = (fields: Record<string, Array<number | null>>, config:
     fields: Object.entries(fields).map(([name, values]) => ({ name, type: FieldType.number, values, config })),
   });
 
+/** Four values. Three of them have a name that is wider than its gauge. */
+export const longNamesFrame = (config?: FieldConfig) =>
+  gaugeFrame(
+    {
+      'production-eu-west-3 checkout-service p99 latency': [72],
+      'production-us-east-1 checkout-service p99 latency': [35],
+      'production-ap-south-1 payment-service p99 latency': [91],
+      cpu: [58],
+    },
+    config
+  );
+
 /**
  * Renders the gauge panel. With a `theme`, the panel and the display processors of the fields read that theme and
  * not the default dark theme, as in a host with that theme.

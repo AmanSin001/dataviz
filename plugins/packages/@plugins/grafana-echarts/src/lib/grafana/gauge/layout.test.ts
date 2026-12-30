@@ -133,4 +133,15 @@ describe('layoutGaugeText', () => {
     const layout = layoutGaugeText({ geometry: { radius: 12, barWidth: 2 }, shape: 'gauge', parts: both, ...texts });
     expect(layout.name!.fontSize).toBe(10);
   });
+
+  it.each(['gauge', 'circle'] as const)('keeps the width of the name inside the arc of a %s', (shape) => {
+    const { name } = layoutGaugeText({ geometry, shape, parts: both, ...texts });
+    const innerRadius = geometry.radius - geometry.barWidth / 2;
+    expect(Math.hypot(name!.width / 2, name!.offsetY)).toBeCloseTo(innerRadius - 1, 9);
+  });
+
+  it('gives the name no width when the gauge is too small for it', () => {
+    const layout = layoutGaugeText({ geometry: { radius: 3, barWidth: 2 }, shape: 'circle', parts: both, ...texts });
+    expect(layout.name!.width).toBe(0);
+  });
 });

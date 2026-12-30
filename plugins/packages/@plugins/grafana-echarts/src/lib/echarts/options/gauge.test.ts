@@ -35,7 +35,7 @@ const item = (extra: Partial<GaugeItem> = {}, valueExtra: Partial<GaugeValue> = 
     bandOuterRadius: 200,
     bandWidth: 5,
   },
-  text: { value: { fontSize: 40, unitFontSize: 28, offsetY: -10 }, name: { fontSize: 16, offsetY: 20 } },
+  text: { value: { fontSize: 40, unitFontSize: 28, offsetY: -10 }, name: { fontSize: 16, offsetY: 20, width: 100 } },
   ...extra,
 });
 

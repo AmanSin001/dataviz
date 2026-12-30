@@ -102,9 +102,15 @@ export interface GaugeValueTextLine extends GaugeTextLine {
   unitFontSize: number;
 }
 
+/** The name text. A name that is wider than `width` is cut. */
+export interface GaugeNameTextLine extends GaugeTextLine {
+  /** The width inside the arc at the height of the name. */
+  width: number;
+}
+
 export interface GaugeTextLayout {
   value?: GaugeValueTextLine;
-  name?: GaugeTextLine;
+  name?: GaugeNameTextLine;
 }
 
 const LINE_HEIGHT = 1.21;
@@ -119,6 +125,8 @@ const MIN_NAME_FONT_SIZE = 10;
 /** The font size of the prefix and the suffix, as a part of the value font size. */
 const UNIT_TO_VALUE_FONT_SIZE = 0.7;
 const MIN_UNIT_FONT_SIZE = 6;
+/** The space between the name and the arc, in pixels. */
+const NAME_ARC_GAP = 1;
 
 export interface GaugeTextInput {
   geometry: Pick<GaugeGeometry, 'radius' | 'barWidth'>;
@@ -167,10 +175,11 @@ export function layoutGaugeText({ geometry, shape, parts, valueText, nameText, f
     };
   }
   if (parts.showName) {
-    layout.name = {
-      fontSize: nameFontSize,
-      offsetY: (parts.showValue ? valueY + valueHeight * VALUE_SPACE : 0) - lift,
-    };
+    const offsetY = (parts.showValue ? valueY + valueHeight * VALUE_SPACE : 0) - lift;
+    // The chord of the inner edge of the bar at the height of the name, as core.
+    const innerRadius = radius - barWidth / 2 - NAME_ARC_GAP;
+    const width = 2 * Math.sqrt(Math.max(innerRadius ** 2 - offsetY ** 2, 0));
+    layout.name = { fontSize: nameFontSize, offsetY, width };
   }
   return layout;
 }

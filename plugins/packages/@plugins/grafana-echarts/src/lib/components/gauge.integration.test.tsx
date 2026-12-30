@@ -1,7 +1,8 @@
 import { type DataFrame, LoadingState } from '@grafana/data';
 import { render, screen } from '@testing-library/react';
-import { gaugeFrame, gaugeOptions, renderGauge } from 'test/gaugeCanvas';
-import { getComponent, getSeriesCanvasEvents } from 'test/panel';
+import { gaugeFieldConfig, gaugeFrame, gaugeOptions, longNamesFrame, renderGauge } from 'test/gaugeCanvas';
+import { getComponent, getSeriesCanvasEvents, height, width } from 'test/panel';
+import { clickAt, dispatch, renderTooltipPanel, tooltipText } from 'test/tooltipPointer';
 
 // Gauge renders that compare the drawn primitives of two renders. The baselines are in `gauge.canvas.test.tsx`.
 
@@ -35,6 +36,45 @@ describe('gauge renders', () => {
   ] as const)('draws the texts of text mode %s', async (textMode, texts) => {
     const { seriesEvents } = await renderGauge(oneValue(), { textMode });
     expect(drawnTexts(seriesEvents).sort()).toEqual([...texts].sort());
+  });
+
+  it.each(['gauge', 'circle'] as const)('cuts only the names that are wider than their %s', async (shape) => {
+    const { seriesEvents } = await renderGauge([longNamesFrame()], { shape });
+    const names = drawnTexts(seriesEvents).filter((text) => !/^\d+$/.test(text));
+    expect(names).toHaveLength(4);
+    expect(names).toContain('cpu');
+    expect(names.filter((name) => /^production.*…$/.test(name))).toHaveLength(3);
+  });
+
+  describe('full name on a hover', () => {
+    const [firstGauge, lastGauge]: Array<[number, number]> = [
+      [width / 4, height / 4],
+      [(width * 3) / 4, (height * 3) / 4],
+    ];
+    const renderLongNames = (config = gaugeFieldConfig()) =>
+      renderTooltipPanel({
+        frames: [longNamesFrame(config)],
+        seriesType: 'gauge',
+        family: 'gauge',
+        options: gaugeOptions(),
+      });
+
+    it('shows the full name of a cut name, and nothing for a name that fits', async () => {
+      const chart = await renderLongNames();
+      await dispatch(chart, 'mousemove', ...firstGauge);
+      expect(tooltipText()).toBe('production-eu-west-3 checkout-service p99 latency');
+      await dispatch(chart, 'mouseout', -1, -1);
+      await dispatch(chart, 'mousemove', ...lastGauge);
+      expect(tooltipText()).toBe('');
+    });
+
+    it('does not stay open after a click', async () => {
+      const chart = await renderLongNames();
+      await dispatch(chart, 'mousemove', ...firstGauge);
+      await clickAt(chart, ...firstGauge);
+      await dispatch(chart, 'mouseout', -1, -1);
+      expect(tooltipText()).toBe('');
+    });
   });
 
   it('gives the chart the name and the value of each gauge as its accessible name', async () => {
