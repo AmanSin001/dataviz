@@ -7,6 +7,7 @@ import { type ChartContext, type ChartModule } from 'lib/echarts/charts/types';
 import { type EChartsType, init } from 'lib/echarts/echarts';
 import {
   buildPanelPointerTooltip,
+  buildPanelResizeOption,
   buildPanelSyncedTooltip,
   hasTimeAxis,
   hasTimeBrush,
@@ -133,6 +134,11 @@ export const EChart: React.FC<Props> = ({
     (plotWidth: number, plotHeight: number) =>
       chartModule.getSettledResizeOption?.(chartContext, { plotWidth, plotHeight }),
     [chartContext, chartModule]
+  );
+  const resizeOption = useMemo(() => buildPanelResizeOption(chartContext), [chartContext]);
+  const getResizeOption = useCallback(
+    (plotWidth: number, plotHeight: number) => resizeOption?.({ isGrafanaLegend, plotWidth, plotHeight }),
+    [isGrafanaLegend, resizeOption]
   );
   const rebuildOnResize = useMemo(
     () =>
@@ -323,6 +329,7 @@ export const EChart: React.FC<Props> = ({
     enabled: !isPreview,
     strategy: resizeStrategy,
     getSettledOption: getSettledResizeOption,
+    getResizeOption,
   });
   const syncedTooltip = useMemo(
     () => (isTimeChart ? buildPanelSyncedTooltip(chartContext) : undefined),

@@ -20,7 +20,7 @@ import { AxisPlacement, SortOrder, TooltipDisplayMode } from '@grafana/schema';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { TooltipActionContext } from 'lib/components/tooltip/tooltipActionContext';
 import React from 'react';
-import { getCoreHeatmapColors, HEATMAP_VISUALMAP_WIDTH } from 'lib/echarts/options/constants';
+import { getCoreHeatmapColors } from 'lib/echarts/options/constants';
 import { getChart, readCanvasLayer, SERIES_LAYER_SELECTOR } from 'test/canvas';
 import { getComponent, waitForFinished, width } from 'test/panel';
 import { clickAt, dispatch, renderTooltipPanel, tooltipEl, tooltipText } from 'test/tooltipPointer';
@@ -318,6 +318,9 @@ describe('heatmap Y label width', () => {
 });
 
 describe('heatmap Y axis placement, width and label', () => {
+  // The width of the color scale when each of its labels has one character.
+  const COLOR_SCALE_WIDTH = 41;
+
   const drawAxis = async (yAxis: PanelOptions['yAxis']) => {
     const { seriesEvents, axisEvents } = await renderHeatmap([leRowsFrame], { yAxis });
     const cells = cellRects(seriesEvents);
@@ -345,7 +348,7 @@ describe('heatmap Y axis placement, width and label', () => {
 
   it('ends the plot at the axis width on the right, next to the color scale', async () => {
     const { right } = await drawAxis({ axisPlacement: AxisPlacement.Right, axisWidth: 80 });
-    expect(right).toBe(width - HEATMAP_VISUALMAP_WIDTH - 80);
+    expect(right).toBe(width - COLOR_SCALE_WIDTH - 80);
   });
 
   it('draws the labels on the right of the cells, and starts the plot 8 px from the left, as core', async () => {
@@ -437,7 +440,7 @@ describe('heatmap Y axis placement, width and label', () => {
     // The ticks of the overlay axis, 5 px long, are in the gap.
     expect(gap).toBeGreaterThan(5);
     expect(overlayTexts.left).toBeGreaterThanOrEqual(0);
-    expect(overlayTexts.right).toBeLessThanOrEqual(width - HEATMAP_VISUALMAP_WIDTH);
+    expect(overlayTexts.right).toBeLessThanOrEqual(width - COLOR_SCALE_WIDTH);
   });
 });
 

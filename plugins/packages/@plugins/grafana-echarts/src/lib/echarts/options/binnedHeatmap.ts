@@ -1,7 +1,6 @@
-import { type DisplayProcessor, formattedValueToString, getValueFormat, type GrafanaTheme2 } from '@grafana/data';
+import { formattedValueToString, getValueFormat, type GrafanaTheme2 } from '@grafana/data';
 import { AxisPlacement } from '@grafana/schema';
 import { type CustomSeriesOption, type CustomSeriesRenderItem } from 'echarts';
-import { type VisualMapComponentOption } from 'echarts/types/dist/shared';
 import type { TimeAxisBaseOption } from 'echarts/types/src/coord/axisCommonTypes';
 import type { CartesianAxisOption } from 'echarts/types/src/coord/cartesian/AxisModel';
 import { type ZRRectLike } from 'echarts/types/src/util/types';
@@ -16,9 +15,12 @@ import {
 import { DEFAULT_GRID_PADDING, LEFT_GRID_PADDING } from 'lib/echarts/grid/grid';
 import { AXIS_FONT_SIZE } from 'lib/echarts/options/base';
 import { HEATMAP_VALUE_DIM } from 'lib/echarts/options/constants';
-import { getHeatmapVisualMap } from 'lib/echarts/options/heatmapVisualMap';
+import {
+  getHeatmapColorScaleLegend,
+  type HeatmapColorScaleLegend,
+  type HeatmapVisualMapParams,
+} from 'lib/echarts/options/heatmapVisualMap';
 import { isRect } from 'lib/echarts/options/narrowing';
-import { type HeatmapColorScalePlacement, type HeatmapColorScheme } from 'lib/echarts/options/types';
 import { buildBinnedHeatmapTooltipModel } from 'lib/echarts/tooltip/binnedHeatmap';
 import { seriesTooltip } from 'lib/echarts/tooltip/option';
 import { type BinnedHeatmapTooltipContext } from 'lib/echarts/tooltip/types';
@@ -442,36 +444,20 @@ export function getBinnedHeatmapSeries(
  * Continuous visualMap that colors only the binned heatmap series (by
  * `seriesIndex`), mapping the cell value dim ({@link HEATMAP_VALUE_DIM}) to a
  * color. Shares its placement/sizing with the matrix layout via
- * {@link getHeatmapVisualMap}; `hoverLink` highlights the cells in a hovered
+ * {@link getHeatmapColorScaleLegend}; `hoverLink` highlights the cells in a hovered
  * value range (the highlight shadow lives on the series emphasis state, see
  * {@link makeBinnedHeatmapRenderItem}).
  */
-export function getBinnedHeatmapVisualMap({
+export function getBinnedHeatmapColorScaleLegend({
   data,
-  theme,
-  seriesIndex,
-  placement = 'right',
-  scheme,
-  color,
-  formatDisplayValue,
-}: {
+  ...params
+}: Omit<HeatmapVisualMapParams, 'valueMin' | 'valueMax' | 'dimension'> & {
   data: BinnedHeatmapData;
-  theme: GrafanaTheme2;
-  seriesIndex: number;
-  scheme?: HeatmapColorScheme;
-  color?: CoreHeatmapOptions['color'];
-  placement: HeatmapColorScalePlacement;
-  formatDisplayValue: DisplayProcessor;
-}): VisualMapComponentOption[] {
-  return getHeatmapVisualMap({
+}): HeatmapColorScaleLegend {
+  return getHeatmapColorScaleLegend({
+    ...params,
     valueMin: data.valueMin,
     valueMax: data.valueMax,
     dimension: HEATMAP_VALUE_DIM,
-    theme,
-    seriesIndex,
-    scheme,
-    placement,
-    color,
-    formatDisplayValue,
   });
 }
