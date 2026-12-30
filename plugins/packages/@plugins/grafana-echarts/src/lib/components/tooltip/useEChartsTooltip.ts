@@ -7,6 +7,7 @@ import { isAnnotationGesture } from 'lib/echarts/annotationGestures';
 import { ANNOTATION_MARKER_SERIES_ID } from 'lib/echarts/options/annotationMarkers';
 import { isExemplarDiamond } from 'lib/echarts/options/exemplarMarkers';
 import { flameGraphFrameId } from 'lib/echarts/options/flameGraph';
+import { findMark, getMarkName } from 'lib/echarts/markIdentity';
 import { isInPlotArea, plotValueAtPixel } from 'lib/echarts/plotArea';
 import { isEmptyTooltipModel } from 'lib/echarts/tooltip/model';
 import { findHoveredPoint } from 'lib/echarts/tooltip/proximity';
@@ -39,6 +40,16 @@ type TooltipTarget = NonNullable<EChartsTooltipState['pinnedItem']>;
 /** Whether two targets address the same chart item (either may be absent). */
 const isSameTarget = (a: TooltipTarget | null, b: TooltipTarget | null): boolean =>
   a?.seriesIndex === b?.seriesIndex && a?.dataIndex === b?.dataIndex && a?.dataType === b?.dataType;
+
+/** A mark that the chart does not have: no action applies to it. */
+const NO_MARK: TooltipTarget = { dataIndex: -1 };
+
+/** The address of the mark of a chart event. */
+const toTarget = ({ seriesIndex, dataIndex, dataType }: ECElementEvent): TooltipTarget => ({
+  seriesIndex,
+  dataIndex,
+  dataType,
+});
 
 /**
  * Whether a target addresses a graph-like series' *edge* table rather than its
@@ -357,6 +368,14 @@ export function useEChartsTooltip(
   // The mark the cursor is on right now (`null` for none), written by the hover handlers
   // and read once the whole event has been dispatched — see `settleFocus`.
   const hoveredRef = useRef<TooltipTarget | null>(null);
+  // The hovered mark that `suspendFocus` highlighted again after a new option. ECharts does not end the highlight of an
+  // action when the pointer leaves the mark, and it can lose the `mouseout` (a new radar point, a resize of a force
+  // graph). So `settleFocus` compares this mark with the mark under the pointer after each move.
+  const heldRef = useRef<TooltipTarget | null>(null);
+  // The mark under the pointer in the current event, while `heldRef` has a mark.
+  const pointedRef = useRef<TooltipTarget | null>(null);
+  // The pinned mark in the current data, after a new option. `pinnedItem` stays: it is for the frozen content.
+  const refreshedPinRef = useRef<TooltipTarget | null>(null);
 
   const cancelHide = useCallback(() => {
     if (hideTimerRef.current != null) {
@@ -498,7 +517,8 @@ export function useEChartsTooltip(
     // Drop the emphasis and forget the replayed point, so the next move over the
     // same datapoint re-shows the tooltip instead of being deduped away.
     focusPoint(null);
-    const { pinnedItem } = latestRef.current;
+    const pinnedItem = refreshedPinRef.current ?? latestRef.current.pinnedItem;
+    refreshedPinRef.current = null;
     if (chart != null && !chart.isDisposed()) {
       /**
        * The **pin's own** emphasis, which `focusPoint` above does not always own: a pin made
@@ -531,6 +551,47 @@ export function useEChartsTooltip(
       itemSource: liveSourceRef.current,
     });
   }, [cancelHide, chart, focusPoint, latestRef, update]);
+
+  /**
+   * End the emphasis before a new option, and give a function that starts it again after the option. ECharts keeps on
+   * the series model that the other marks are faded, and `notMerge` makes new models. The drawn marks stay, so without
+   * this they stay faded and nothing restores them.
+   * https://github.com/apache/echarts/blob/master/src/util/states.ts
+   */
+  const suspendFocus = useCallback<EChartsTooltipController['suspendFocus']>(() => {
+    if (chart == null || chart.isDisposed()) {
+      return () => {};
+    }
+    const { pinned, pinnedItem } = latestRef.current;
+    const pin = pinned ? (refreshedPinRef.current ?? pinnedItem) : null;
+    const hovered = hoveredRef.current;
+    const hit = lastHitRef.current;
+    // The same order as `settleFocus`: the pin, a mark under the pointer, then the nearest point.
+    const isOnOtherPoint = hovered?.dataIndex != null && !isSameTarget(hovered, hit);
+    const focused = pinned ? pin : isOnOtherPoint ? hovered : hit;
+    const names = [pin, hovered, hit].map((mark) => mark && getMarkName(chart, mark));
+    if (focused?.seriesIndex != null) {
+      chart.dispatchAction({ type: 'downplay', ...focused });
+    }
+
+    return () => {
+      if (chart.isDisposed()) {
+        return;
+      }
+      const [nextPin, nextHovered, nextHit] = [pin, hovered, hit].map(
+        (mark, index) => mark && findMark(chart, mark, names[index] ?? undefined)
+      );
+      refreshedPinRef.current = pin && (nextPin ?? NO_MARK);
+      hoveredRef.current = nextHovered;
+      lastHitRef.current = nextHit;
+      heldRef.current = !pinned && isOnOtherPoint ? nextHovered : null;
+      const next = pinned ? nextPin : isOnOtherPoint ? nextHovered : nextHit;
+      if (next?.seriesIndex != null) {
+        chart.dispatchAction({ type: 'highlight', ...next });
+        revealEdgeLabelsFor(chart.getZr(), next);
+      }
+    };
+  }, [chart, latestRef]);
 
   useEffect(() => {
     if (!chart) {
@@ -616,13 +677,34 @@ export function useEChartsTooltip(
       });
     };
 
+    /** Move the highlight of `heldRef` to the mark under the pointer, or end it when the pointer is on no mark. */
+    const settleHeld = () => {
+      const held = heldRef.current;
+      const pointed = pointedRef.current;
+      pointedRef.current = null;
+      if (held == null) {
+        return;
+      }
+      hoveredRef.current = pointed;
+      if (isSameTarget(held, pointed)) {
+        return;
+      }
+      heldRef.current = pointed;
+      applyFocus(pointed, held);
+      if (pointed == null && triggerRef.current !== 'axis' && !inProximityMode()) {
+        scheduleHide();
+      }
+    };
+
     const settleFocus = () => {
+      settleHeld();
       // A graph's hidden edge values belong to whichever mark is focused, and this is the one
       // place that knows both halves of that — the cursor, and a pin that outranks it. A
       // no-op for every chart with no hidden edge values, which is most of them. A hovered
       // legend row replaces these values until its hover ends (`revealEdgeLabelsForLegend`).
-      revealEdgeLabelsFor(zr, latestRef.current.pinned ? latestRef.current.pinnedItem : hoveredRef.current);
-      const { pinned, pinnedItem } = latestRef.current;
+      const { pinned } = latestRef.current;
+      const pinnedItem = refreshedPinRef.current ?? latestRef.current.pinnedItem;
+      revealEdgeLabelsFor(zr, pinned ? pinnedItem : hoveredRef.current);
       const hovered = hoveredRef.current;
       // ECharts ends the emphasis of a line when the cursor leaves the stroke, but the tooltip still shows the nearest
       // point of the line. A point under the cursor wins over it.
@@ -676,6 +758,9 @@ export function useEChartsTooltip(
       livePositionRef.current = position;
       liveOffsetRef.current = { x: event.offsetX, y: event.offsetY };
       hoverActiveRef.current = true;
+      if (heldRef.current) {
+        scheduleSettle();
+      }
       onExemplarRef.current = isExemplarDiamond(event.target);
 
       const { series: seriesPoints, hoverProximity: proximity } = proximityRef.current;
@@ -760,6 +845,9 @@ export function useEChartsTooltip(
         scheduleSettle();
         return;
       }
+      if (heldRef.current) {
+        scheduleSettle();
+      }
       focusPoint(null);
       // The tooltip of an annotation is over the canvas, so a move onto it also leaves the canvas.
       // It hides after the delay, and `hold` cancels the hide when the pointer is on the tooltip.
@@ -837,11 +925,10 @@ export function useEChartsTooltip(
     const onMouseOver = (params: ECElementEvent) => {
       // ECharts has just moved the emphasis and the adjacency fade onto this mark, which
       // stands unless a pin outranks it — recorded for `settleFocus` to answer that.
-      hoveredRef.current = {
-        seriesIndex: params.seriesIndex,
-        dataIndex: params.dataIndex,
-        dataType: params.dataType,
-      };
+      hoveredRef.current = toTarget(params);
+      if (heldRef.current) {
+        pointedRef.current = hoveredRef.current;
+      }
       // A click that drills down (`useTreemapDrillDown`, `useFlameGraphZoom`) does not pin.
       drillDownHoverRef.current = isDrillDown(params);
       scheduleSettle();
@@ -864,6 +951,12 @@ export function useEChartsTooltip(
       // hovered item — not the vertically-nearest one — is the one emphasised.
       if (!inProximityMode() && params.seriesIndex != null) {
         update({ activeSeriesIndex: params.seriesIndex });
+      }
+    };
+
+    const onMarkMove = (params: ECElementEvent) => {
+      if (heldRef.current) {
+        pointedRef.current = toTarget(params);
       }
     };
 
@@ -899,6 +992,8 @@ export function useEChartsTooltip(
       // point all have to be rebuilt for the newly clicked item rather than
       // reused. Clearing `pinned` first lets `sink` accept the replayed content.
       latestRef.current = { ...latestRef.current, pinned: false };
+      refreshedPinRef.current = null;
+      heldRef.current = null;
 
       // The frozen position belongs to the old pin; the cursor is what the new
       // one should sit beside.
@@ -1040,6 +1135,7 @@ export function useEChartsTooltip(
     zr.on('click', onZrClick);
     chart.on('mouseout', onMouseOut);
     chart.on('mouseover', onMouseOver);
+    chart.on('mousemove', onMarkMove);
     chart.on('mousemove', onItemPointer);
     chart.on('mousedown', onItemPointer);
     chart.on('click', onChartClick);
@@ -1058,6 +1154,7 @@ export function useEChartsTooltip(
         zr.off('click', onZrClick);
         chart.off('mouseout', onMouseOut);
         chart.off('mouseover', onMouseOver);
+        chart.off('mousemove', onMarkMove);
         chart.off('mousemove', onItemPointer);
         chart.off('mousedown', onItemPointer);
         chart.off('click', onChartClick);
@@ -1103,6 +1200,7 @@ export function useEChartsTooltip(
     state,
     sink,
     reportTrigger,
+    suspendFocus,
     dismiss,
     hold,
     getPointerOffset,

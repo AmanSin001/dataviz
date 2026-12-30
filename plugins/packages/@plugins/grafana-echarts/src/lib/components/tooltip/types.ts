@@ -87,6 +87,11 @@ export interface EChartsTooltipController {
   sink: TooltipSink;
   /** Report the resolved ECharts tooltip `trigger` after each `setOption` (drives hide behavior). */
   reportTrigger: (trigger: EChartsTooltipTrigger) => void;
+  /**
+   * End the emphasis of the hovered or pinned mark. Call it before a `setOption` with `notMerge`, and call the result
+   * after it to start the emphasis again.
+   */
+  suspendFocus: () => () => void;
   /** Dismiss a pinned tooltip (used by the overlay's close affordances). */
   dismiss: () => void;
   /** The pointer is on the tooltip (`true`), or left it. Keeps the tooltip of an annotation open under the pointer. */
