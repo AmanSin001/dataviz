@@ -37,6 +37,82 @@ function getStrings() {
   };
 }
 
+function alignToClockZone(value: Moment, clock: Moment): Moment {
+  const zone = clock.tz();
+  if (zone) {
+    return value.clone().tz(zone);
+  }
+  if (clock.isUTC()) {
+    return value.clone().utc();
+  }
+  return value.clone().utcOffset(clock.utcOffset());
+}
+
+export function getCalendarDiff(fixed: Moment, moving: Moment, direction: 'forward' | 'backward') {
+  const anchor = alignToClockZone(fixed, moving);
+  const sign: 1 | -1 = direction === 'forward' ? 1 : -1;
+  const doesNotPass = (candidate: Moment) =>
+    sign === 1 ? candidate.isSameOrBefore(moving) : candidate.isSameOrAfter(moving);
+
+  let totalMonths = Math.max(0, Math.abs(moving.diff(anchor, 'months')) - 1);
+  while (doesNotPass(anchor.clone().add(sign * (totalMonths + 1), 'months'))) {
+    totalMonths++;
+  }
+  while (totalMonths > 0 && !doesNotPass(anchor.clone().add(sign * totalMonths, 'months'))) {
+    totalMonths--;
+  }
+
+  const afterMonths = anchor.clone().add(sign * totalMonths, 'months');
+  let days = 0;
+  while (doesNotPass(afterMonths.clone().add(sign * (days + 1), 'days'))) {
+    days++;
+  }
+
+  const cursor = afterMonths.clone().add(sign * days, 'days');
+  const remainingSeconds = Math.max(0, Math.floor(Math.abs(moving.valueOf() - cursor.valueOf()) / 1000));
+
+  return {
+    years: Math.floor(totalMonths / 12),
+    months: totalMonths % 12,
+    days,
+    hours: Math.floor(remainingSeconds / 3600),
+    minutes: Math.floor((remainingSeconds % 3600) / 60),
+    seconds: remainingSeconds % 60,
+  };
+}
+
+function formatCalendarDiff(fixed: Moment, moving: Moment, direction: 'forward' | 'backward'): string {
+  const diff = getCalendarDiff(fixed, moving, direction);
+  const { oneYear, oneMonth, oneDay, oneHour, oneMinute, oneSecond, years, months, days, hours, minutes, seconds } =
+    getStrings();
+
+  let formatted = '';
+  let previous = '';
+
+  if (diff.years > 0) {
+    formatted = diff.years === 1 ? `${oneYear}, ` : diff.years + ` ${years}, `;
+    previous = years;
+  }
+  if (diff.months > 0 || previous === years) {
+    formatted += diff.months === 1 ? `${oneMonth}, ` : diff.months + ` ${months}, `;
+    previous = months;
+  }
+  if (diff.days > 0 || previous === months) {
+    formatted += diff.days === 1 ? `${oneDay}, ` : diff.days + ` ${days}, `;
+    previous = days;
+  }
+  if (diff.hours > 0 || previous === days) {
+    formatted += diff.hours === 1 ? `${oneHour}, ` : diff.hours + ` ${hours}, `;
+    previous = hours;
+  }
+  if (diff.minutes > 0 || previous === hours) {
+    formatted += diff.minutes === 1 ? `${oneMinute}, ` : diff.minutes + ` ${minutes}, `;
+  }
+
+  formatted += diff.seconds === 1 ? `${oneSecond} ` : diff.seconds + ` ${seconds}`;
+  return formatted;
+}
+
 function getCountdownText({
   countdownSettings,
   targetTime,
@@ -46,7 +122,7 @@ function getCountdownText({
   targetTime: Moment;
   now: Moment;
 }): string {
-  let timeDiff = moment.duration(targetTime.diff(now));
+  const timeDiff = moment.duration(targetTime.diff(now));
   if (timeDiff.asSeconds() <= 0) {
     return countdownSettings.endText;
   }
@@ -59,34 +135,7 @@ function getCountdownText({
     return (timeDiff as any).format(countdownSettings.customFormat);
   }
 
-  let formattedTimeLeft = '';
-  let previous = '';
-  const { oneYear, oneMonth, oneDay, oneHour, oneMinute, oneSecond, years, months, days, hours, minutes, seconds } =
-    getStrings();
-
-  if (timeDiff.years() > 0) {
-    formattedTimeLeft = timeDiff.years() === 1 ? `${oneYear}, ` : timeDiff.years() + ` ${years}, `;
-    previous = years;
-  }
-  if (timeDiff.months() > 0 || previous === years) {
-    formattedTimeLeft += timeDiff.months() === 1 ? `${oneMonth}, ` : timeDiff.months() + ` ${months}, `;
-    previous = months;
-  }
-  if (timeDiff.days() > 0 || previous === months) {
-    formattedTimeLeft += timeDiff.days() === 1 ? `${oneDay}, ` : timeDiff.days() + ` ${days}, `;
-    previous = days;
-  }
-  if (timeDiff.hours() > 0 || previous === days) {
-    formattedTimeLeft += timeDiff.hours() === 1 ? `${oneHour}, ` : timeDiff.hours() + ` ${hours}, `;
-    previous = hours;
-  }
-
-  if (timeDiff.minutes() > 0 || previous === hours) {
-    formattedTimeLeft += timeDiff.minutes() === 1 ? `${oneMinute}, ` : timeDiff.minutes() + ` ${minutes}, `;
-  }
-
-  formattedTimeLeft += timeDiff.seconds() === 1 ? `${oneSecond} ` : timeDiff.seconds() + ` ${seconds}`;
-  return formattedTimeLeft;
+  return formatCalendarDiff(targetTime, now, 'backward');
 }
 
 function getCountupText({
@@ -98,7 +147,7 @@ function getCountupText({
   targetTime: Moment;
   now: Moment;
 }): string {
-  let timeDiff = moment.duration(now.diff(targetTime));
+  const timeDiff = moment.duration(now.diff(targetTime));
   if (timeDiff.asSeconds() <= 0) {
     return countupSettings.beginText;
   }
@@ -111,34 +160,7 @@ function getCountupText({
     return (timeDiff as any).format(countupSettings.customFormat);
   }
 
-  let formattedTimePassed = '';
-  let previous = '';
-  const { oneYear, oneMonth, oneDay, oneHour, oneMinute, oneSecond, years, months, days, hours, minutes, seconds } =
-    getStrings();
-
-  if (timeDiff.years() > 0) {
-    formattedTimePassed = timeDiff.years() === 1 ? `${oneYear}, ` : timeDiff.years() + ` ${years}, `;
-    previous = years;
-  }
-  if (timeDiff.months() > 0 || previous === years) {
-    formattedTimePassed += timeDiff.months() === 1 ? `${oneMonth}, ` : timeDiff.months() + ` ${months}, `;
-    previous = months;
-  }
-  if (timeDiff.days() > 0 || previous === months) {
-    formattedTimePassed += timeDiff.days() === 1 ? `${oneDay}, ` : timeDiff.days() + ` ${days}, `;
-    previous = days;
-  }
-  if (timeDiff.hours() > 0 || previous === days) {
-    formattedTimePassed += timeDiff.hours() === 1 ? `${oneHour}, ` : timeDiff.hours() + ` ${hours}, `;
-    previous = hours;
-  }
-
-  if (timeDiff.minutes() > 0 || previous === hours) {
-    formattedTimePassed += timeDiff.minutes() === 1 ? `${oneMinute}, ` : timeDiff.minutes() + ` ${minutes}, `;
-  }
-
-  formattedTimePassed += timeDiff.seconds() === 1 ? `${oneSecond} ` : timeDiff.seconds() + ` ${seconds}`;
-  return formattedTimePassed;
+  return formatCalendarDiff(targetTime, now, 'forward');
 }
 
 function getTimeFormat(clockType: ClockType, timeSettings: TimeSettings): string {
