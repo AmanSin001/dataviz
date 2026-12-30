@@ -24,6 +24,11 @@ export interface HierarchyNode {
   name: string;
   value: number | null;
   self?: number;
+  /**
+   * The value of the Color by field. A leaf has the value of its row, and a parent the mean of its leaves, weighted
+   * by `value`. `null` when there is no value, and not set for a leaf whose frame does not have the field.
+   */
+  colorValue?: number | null;
   /** The part of `value` that the comparison profile has, in a diff profile. `value` is the sum of both profiles. */
   valueRight?: number;
   children?: HierarchyNode[];
@@ -113,6 +118,35 @@ function resolveValueFields(frames: DataFrame[], fields?: string): Array<{ frame
     const matched = frame.fields.filter(isNumberField).filter((field) => matches(field, frame, frames));
     return (isTimeSeries(frame) ? matched : matched.slice(0, 1)).map((field) => ({ frame, field }));
   });
+}
+
+/** The Color by field of a frame: the number field with this display name or name, as core Bar chart matches it. */
+function findColorField(frame: DataFrame, frames: DataFrame[], name?: string): Field<number> | undefined {
+  return name
+    ? frame.fields
+        .filter(isNumberField)
+        .find((field) => getFieldDisplayName(field, frame, frames) === name || field.name === name)
+    : undefined;
+}
+
+/**
+ * The Color by field of the panel, with its display name: the one of the first frame that has it. `undefined` for
+ * flame graph data, and when no frame has the field.
+ */
+export function getHierarchyColorField(
+  frames: DataFrame[],
+  name?: string
+): { field: Field<number>; displayName: string } | undefined {
+  if (!name || frames.some(isFlameGraphFrame)) {
+    return undefined;
+  }
+  for (const frame of frames) {
+    const field = findColorField(frame, frames, name);
+    if (field) {
+      return { field, displayName: getFieldDisplayName(field, frame, frames) };
+    }
+  }
+  return undefined;
 }
 
 /** The share of a node in each side of a diff profile, and the change of the share in percent. */
@@ -270,6 +304,9 @@ export function countLevels<T extends { children?: T[] }>(nodes: T[]): number {
  *   core applies to the time series frames only.
  * - `fields` selects the value fields.
  *
+ * `colorByField` is the name of the field that gives `HierarchyNode.colorValue`, for the flat frames only. It is in
+ * the same frame as the value field.
+ *
  * Returns `null` when no usable data can be derived, so callers can render a
  * no-data view.
  */
@@ -277,7 +314,8 @@ export function frameToHierarchy(
   frames: DataFrame[],
   theme: GrafanaTheme2,
   levels?: string[],
-  reduceOptions?: ReduceDataOptions
+  reduceOptions?: ReduceDataOptions,
+  colorByField?: string
 ): HierarchyData | null {
   const flameFrame = frames.find(isFlameGraphFrame);
   if (flameFrame) {
@@ -297,6 +335,8 @@ export function frameToHierarchy(
   const roots: HierarchyNode[] = [];
   // The parent nodes by path, so rows with the same names share a parent.
   const parents = new Map<string, HierarchyNode>();
+  // The parts of the weighted mean of the color values of each parent.
+  const colorSums = new Map<HierarchyNode, { sum: number; weight: number }>();
   // The order is the order of `getHierarchyValueFields`, so `fieldIndex` is the field index.
   valueFields.forEach(({ frame, field }, fieldIndex) => {
     // A frame with no row gives no leaf. A reduced leaf must not refer to a row that the frame does not have.
@@ -318,10 +358,17 @@ export function frameToHierarchy(
     rowsLeft -= limited ? endRow - firstRow : 0;
     // A calculation that does not give a number (for example All values) gives no value.
     // https://grafana.com/docs/grafana/latest/panels-visualizations/query-transform-data/calculation-types/
-    const calcValue: unknown = reduced ? reduceField({ field, reducers: [calc] })[calc] : null;
+    const reduce = (source: Field): number | null => {
+      const result: unknown = reduceField({ field: source, reducers: [calc] })[calc];
+      return typeof result === 'number' ? result : null;
+    };
+    const calcValue = reduced ? reduce(field) : null;
+    const colorField = findColorField(frame, frames, colorByField);
+    const calcColorValue = reduced && colorField ? reduce(colorField) : null;
 
     for (let row = firstRow; row < endRow; row++) {
-      const value = reduced ? (typeof calcValue === 'number' ? calcValue : null) : (field.values[row] ?? null);
+      const value = reduced ? calcValue : (field.values[row] ?? null);
+      const colorValue = reduced ? calcColorValue : (colorField?.values[row] ?? null);
       const names = rowLevels.map((level) => level(row));
       // The last level names the leaf. With an empty name there, the leaf has the name of the
       // series and stays below its parent, so a leaf never has the path of a parent.
@@ -339,6 +386,14 @@ export function frameToHierarchy(
           siblings.push(parent);
         }
         parent.value = (parent.value ?? 0) + (value ?? 0);
+        if (colorField) {
+          const mean = colorSums.get(parent) ?? { sum: 0, weight: 0 };
+          colorSums.set(parent, mean);
+          if (value != null && value > 0 && colorValue != null) {
+            mean.sum += value * colorValue;
+            mean.weight += value;
+          }
+        }
         siblings = parent.children!;
       }
       siblings.push({
@@ -346,8 +401,12 @@ export function frameToHierarchy(
         value,
         sourceRowIndex: row,
         ...(fieldIndex > 0 && { sourceFieldIndex: fieldIndex }),
+        ...(colorField && { colorValue }),
       });
     }
+  });
+  colorSums.forEach(({ sum, weight }, parent) => {
+    parent.colorValue = weight > 0 ? sum / weight : null;
   });
   return { roots };
 }

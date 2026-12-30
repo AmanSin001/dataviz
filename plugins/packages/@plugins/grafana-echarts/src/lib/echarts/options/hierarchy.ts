@@ -1,9 +1,11 @@
 import {
+  FALLBACK_COLOR,
   type Field,
   type FieldConfigSource,
   getDisplayProcessor,
   getFieldColorModeForField,
   type GrafanaTheme2,
+  type ValueFormatter,
 } from '@grafana/data';
 import { SortOrder } from '@grafana/schema';
 import { type SunburstSeriesOption, type TreemapSeriesOption } from 'echarts';
@@ -43,6 +45,10 @@ export interface HierarchySeriesContext extends HierarchyChartContext {
   // scheme of the first field drives node colors for by-value modes; with no
   // field, the nodes use the classic palette.
   valueFields?: Field[];
+  // The Color by field. Each node with a `colorValue` gets its display color from this field.
+  colorField?: Field;
+  // The name and the formatter of the Color by field, for the tooltip.
+  colorBy?: { label: string; formatValue: ValueFormatter };
   // Top-level node names that the legend visibility toggle hides.
   hiddenRoots?: Set<string>;
 }
@@ -52,12 +58,16 @@ export type HierarchyColorResolver = (
   name: string,
   value: number | null,
   index: number,
-  depth: number
+  depth: number,
+  colorValue?: number | null
 ) => string | undefined;
 
 /**
  * Build a node color resolver honoring the value field's Color scheme:
  * - a fixed-color override (legend color picker) always wins, matched by node name;
+ * - a node with a value of the Color by field (`colorField`) gets the display color of
+ *   that value, so the value mappings and the color scheme of that field apply. A node
+ *   with no value there is gray, because a color of the scheme would show a wrong value;
  * - a by-value scheme (continuous / thresholds) colors *every* node from its value
  *   via the field's display processor, so the scheme is visible on the whole tree;
  * - any other scheme (single color, shades, gradient, palettes) colors each
@@ -70,8 +80,10 @@ export type HierarchyColorResolver = (
 export function makeHierarchyColorResolver(
   theme: GrafanaTheme2,
   fieldConfig: FieldConfigSource,
-  valueField?: Field
+  valueField?: Field,
+  colorField?: Field
 ): HierarchyColorResolver {
+  const colorDisplay = colorField && (colorField.display ?? getDisplayProcessor({ field: colorField, theme }));
   // With no color config set, Grafana's default mode is by-value (thresholds), but
   // the panel's registered default is the classic palette. So "unset" is classic.
   const mode = valueField?.config.color?.mode != null ? getFieldColorModeForField(valueField) : undefined;
@@ -93,10 +105,13 @@ export function makeHierarchyColorResolver(
     return mode.getCalculator(nodeField, theme)(value ?? 0, 0);
   };
 
-  return (name, value, index, depth) => {
+  return (name, value, index, depth, colorValue) => {
     const override = getSeriesColorOverride(fieldConfig, name, theme);
     if (override) {
       return override;
+    }
+    if (colorDisplay && colorValue !== undefined) {
+      return (colorValue === null ? undefined : colorDisplay(colorValue).color) ?? FALLBACK_COLOR;
     }
     if (display) {
       return (value != null ? display(value).color : undefined) ?? getPaletteColorByIndex(index, theme);
@@ -136,7 +151,10 @@ function toTreeData(
     if (node.sourceFieldIndex != null) {
       item.sourceFieldIndex = node.sourceFieldIndex;
     }
-    const color = resolveColor(node.name, node.value, index, depth);
+    if (node.colorValue !== undefined) {
+      item.colorValue = node.colorValue;
+    }
+    const color = resolveColor(node.name, node.value, index, depth, node.colorValue);
     if (color != null) {
       item.itemStyle = { color };
     }
@@ -278,7 +296,7 @@ export function getTreemapSeries(data: HierarchyData, ctx: HierarchySeriesContex
     data: withContrastLabels(
       toTreeData(
         data.roots,
-        makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, ctx.valueFields?.[0]),
+        makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, ctx.valueFields?.[0], ctx.colorField),
         0,
         [],
         ctx.hiddenRoots
@@ -308,7 +326,7 @@ export function getSunburstSeries(
   const items = withContrastLabels(
     toTreeData(
       data.roots,
-      makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, ctx.valueFields?.[0]),
+      makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, ctx.valueFields?.[0], ctx.colorField),
       0,
       [],
       ctx.hiddenRoots

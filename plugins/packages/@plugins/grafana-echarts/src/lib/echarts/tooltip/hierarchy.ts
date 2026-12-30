@@ -65,6 +65,9 @@ export function buildHierarchyTooltipModel(
         source,
       },
     ];
+    if (ctx.colorBy && hovered?.colorValue !== undefined) {
+      rows.push({ label: ctx.colorBy.label, value: formatEChartsValue(hovered.colorValue, ctx.colorBy.formatValue) });
+    }
     if (hovered?.self != null) {
       rows.push({ label: 'Self', value: formatEChartsValue(hovered.self, ctx.formatValue) });
     }

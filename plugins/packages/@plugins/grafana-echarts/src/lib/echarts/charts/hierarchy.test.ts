@@ -2,9 +2,11 @@ import {
   createTheme,
   type DataFrame,
   dateTime,
+  FALLBACK_COLOR,
   FieldColorModeId,
   type FieldConfigSource,
   FieldType,
+  ThresholdsMode,
   type TimeRange,
   toDataFrame,
   type ValueFormatter,
@@ -312,5 +314,94 @@ describe('hierarchyChartModule Fields option (#721)', () => {
     series.tooltip.formatter({ name: 'US', data: series.data.find(({ name }) => name === 'US') });
 
     expect(model?.source).toEqual({ field: frame.fields[2], rowIndex: 1 });
+  });
+});
+
+describe('hierarchyChartModule Color by field', () => {
+  const thresholds = {
+    mode: ThresholdsMode.Absolute,
+    steps: [
+      { value: -Infinity, color: '#00ff00' },
+      { value: 3, color: '#ffff00' },
+      { value: 8, color: '#ff0000' },
+    ],
+  };
+  const frame = (errors: Array<number | null> = [1, 9, 10]) =>
+    toDataFrame({
+      fields: [
+        { name: 'region', type: FieldType.string, values: ['EU', 'EU', 'US'] },
+        { name: 'country', type: FieldType.string, values: ['DE', 'FR', 'NY'] },
+        { name: 'requests', type: FieldType.number, values: [100, 100, 50] },
+        {
+          name: 'errors',
+          type: FieldType.number,
+          values: errors,
+          config: { unit: 'percent', color: { mode: FieldColorModeId.Thresholds }, thresholds },
+        },
+      ],
+    });
+  interface Item {
+    itemStyle?: { color: string };
+    children?: Item[];
+  }
+  const colorCtx = (
+    colorByField?: string,
+    seriesType: 'treemap' | 'sunburst' = 'treemap',
+    data = frame(),
+    fieldConfig = noOverrides
+  ): ChartContext => {
+    const base = ctx(fieldConfig);
+    return { ...base, frames: [data], seriesType, options: { ...base.options, colorByField } };
+  };
+  const build = (context: ChartContext) => {
+    const option = hierarchyChartModule.buildOption(context, { isGrafanaLegend: true }) as unknown as {
+      series: Array<{ data: Item[]; tooltip: { formatter: (params: object) => string } }>;
+    };
+    return option.series[0];
+  };
+  const colors = (context: ChartContext) =>
+    build(context).data.map(({ itemStyle, children = [] }) => [
+      itemStyle?.color,
+      children.map((child) => child.itemStyle?.color),
+    ]);
+
+  it.each(['treemap', 'sunburst'] as const)('colors the leaves and the parents of a %s', (seriesType) => {
+    expect(colors(colorCtx('errors', seriesType))).toEqual([
+      ['#ffff00', ['#00ff00', '#ff0000']],
+      ['#ff0000', ['#ff0000']],
+    ]);
+  });
+
+  it('keeps the colors when no frame has the field', () => {
+    expect(colors(colorCtx('missing'))).toEqual(colors(colorCtx()));
+  });
+
+  it('draws a node with no color value in gray', () => {
+    expect(colors(colorCtx('errors', 'treemap', frame([null, 9, null])))).toEqual([
+      ['#ff0000', [FALLBACK_COLOR, '#ff0000']],
+      [FALLBACK_COLOR, [FALLBACK_COLOR]],
+    ]);
+  });
+
+  it('lets a fixed color override of a node win', () => {
+    const override = {
+      matcher: { id: 'byName', options: 'EU' },
+      properties: [{ id: 'color', value: { mode: FieldColorModeId.Fixed, fixedColor: '#0000ff' } }],
+    };
+    const context = colorCtx('errors', 'treemap', frame(), { defaults: {}, overrides: [override] });
+    expect(colors(context)[0][0]).toBe('#0000ff');
+  });
+
+  it('gives the legend the colors of the nodes', () => {
+    const items = hierarchyChartModule.buildLegendItems(colorCtx('errors'), []);
+    expect(items.map((item) => item.color)).toEqual(['#ffff00', '#ff0000']);
+  });
+
+  it('shows the name and the value of the color field in the tooltip', () => {
+    let model: TooltipModel | undefined;
+    const tooltipSink = (next: TooltipModel) => (model = next);
+    const { data, tooltip } = build({ ...colorCtx('errors'), tooltipSink });
+    tooltip.formatter({ data: data[0] });
+    expect(model?.rows).toContainEqual({ label: 'errors', value: '5%' });
   });
 });

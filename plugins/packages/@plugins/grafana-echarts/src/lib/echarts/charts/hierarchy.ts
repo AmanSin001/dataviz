@@ -4,6 +4,7 @@ import { type FieldConfigSource } from '@grafana/data';
 import {
   countLevels,
   frameToHierarchy,
+  getHierarchyColorField,
   getHierarchyValueFields,
   HIERARCHY_MAX_LEVELS,
   type HierarchyData,
@@ -50,18 +51,23 @@ function getHiddenRootNames(data: HierarchyData, fieldConfig: FieldConfigSource)
 /** The last tree of each list of frames, with the inputs that made it. */
 const trees = new WeakMap<object, { inputs: unknown[]; data: HierarchyData | null }>();
 
+/** The Color by field option. The flame graph has its own colors, so the option does nothing there. */
+const getColorByField = ({ seriesType, options }: ChartContext): string | undefined =>
+  seriesType === 'flamegraph' ? undefined : options.colorByField;
+
 /**
  * The tree of the frames. `getViewport`, `buildOption` and `buildLegendItems` read the same frames, so the tree
- * is made one time for each change of the data, the theme, the Levels option or the Value options.
+ * is made one time for each change of the data, the theme, the Levels option, the Value options or the Color by field.
  */
 function getHierarchyData(ctx: ChartContext): HierarchyData | null {
   const { hierarchyLevels, reduceOptions } = ctx.options;
-  const inputs = [ctx.theme, hierarchyLevels, reduceOptions];
+  const colorByField = getColorByField(ctx);
+  const inputs = [ctx.theme, hierarchyLevels, reduceOptions, colorByField];
   const last = trees.get(ctx.frames);
   if (last?.inputs.every((input, index) => input === inputs[index])) {
     return last.data;
   }
-  const data = frameToHierarchy(ctx.frames, ctx.theme, hierarchyLevels, reduceOptions);
+  const data = frameToHierarchy(ctx.frames, ctx.theme, hierarchyLevels, reduceOptions, colorByField);
   trees.set(ctx.frames, { inputs, data });
   return data;
 }
@@ -116,9 +122,15 @@ export const hierarchyChartModule: ChartModule = {
     }
 
     const valueFields = getHierarchyValueFields(ctx.frames, ctx.options.reduceOptions);
+    const colorBy = getHierarchyColorField(ctx.frames, getColorByField(ctx));
     const seriesCtx: HierarchySeriesContext = {
       ...ctx,
       valueFields,
+      colorField: colorBy?.field,
+      colorBy: colorBy && {
+        label: colorBy.displayName,
+        formatValue: getValueFormatter(colorBy.field, ctx.theme, ctx.timeZone),
+      },
       formatValue: valueFields[0] ? getValueFormatter(valueFields[0], ctx.theme, ctx.timeZone) : ctx.formatValue,
       // A legend click hides a top-level node, as a core pie hides a slice.
       hiddenRoots: getHiddenRootNames(data, ctx.fieldConfig),
@@ -148,13 +160,14 @@ export const hierarchyChartModule: ChartModule = {
     // colors (see `makeFlameGraphColor`).
     const hidden = getHiddenRootNames(data, ctx.fieldConfig);
     const valueFields = getHierarchyValueFields(ctx.frames, ctx.options.reduceOptions);
-    const resolveColor = makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, valueFields[0]);
+    const colorField = getHierarchyColorField(ctx.frames, getColorByField(ctx))?.field;
+    const resolveColor = makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, valueFields[0], colorField);
     const frameColor =
       ctx.seriesType === 'flamegraph' ? makeFlameGraphColor(data, { ...ctx, valueFields, hiddenRoots: hidden }) : null;
     return data.roots.map((root, index) => ({
       label: root.name,
       fieldName: root.name,
-      color: frameColor ? frameColor(root, index, 0) : resolveColor(root.name, root.value, index, 0),
+      color: frameColor ? frameColor(root, index, 0) : resolveColor(root.name, root.value, index, 0, root.colorValue),
       yAxis: 1,
       disabled: hidden.has(root.name),
       // A "Fields with name" override that names the node sets `hideFrom.legend`.

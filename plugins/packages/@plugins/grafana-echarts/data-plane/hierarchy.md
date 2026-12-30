@@ -228,7 +228,10 @@ these rows.
 flame-graph `value` field, or the first numeric field of each flat frame — so
 `makeHierarchyColorResolver` (`src/lib/echarts/options/hierarchy.ts`) can
 color nodes from the Color scheme of the first of those fields. A legend color-picker override wins
-by node name; an explicitly-configured by-value scheme colors every node from
+by node name; then the Color by field option (`colorByField`) colors a node from
+`HierarchyNode.colorValue`, which `frameToHierarchy` reads from that field on the
+row of the leaf, and calculates for a parent as the mean of its leaves, weighted
+by `value`; an explicitly-configured by-value scheme colors every node from
 its value; otherwise the classic palette colors top-level nodes by position and
 deeper nodes inherit ECharts' derived shades.
 

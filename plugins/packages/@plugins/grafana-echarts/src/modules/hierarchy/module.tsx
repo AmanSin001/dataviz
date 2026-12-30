@@ -1,6 +1,7 @@
-import { PanelPlugin, type SelectFieldConfigSettings } from '@grafana/data';
+import { type Field, FieldType, PanelPlugin, type SelectFieldConfigSettings } from '@grafana/data';
 import { initPluginTranslations } from '@grafana/i18n';
 import { commonOptionsBuilder } from '@grafana/ui';
+import { colorByFieldPath } from 'editor/cartesian';
 import {
   FLAME_GRAPH_DIRECTION_DEFAULT,
   FLAME_GRAPH_SYMBOL_LABEL_DEFAULT,
@@ -75,6 +76,17 @@ export const plugin = new PanelPlugin<PanelOptions, EChartsFieldConfig>(makeLazy
       category: ['Hierarchy'],
       defaultValue: [],
       settings: { placeholder: 'Field or label name' },
+    });
+
+    // As core Bar chart. https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/bar-chart/
+    builder.addFieldNamePicker({
+      path: colorByFieldPath,
+      name: 'Color by field',
+      description:
+        'The number field whose value colors each node. The Color scheme of that field must color by value, for example From thresholds. When not set, the size field sets the colors.',
+      category: ['Hierarchy'],
+      settings: { filter: (field: Field) => field.type === FieldType.number },
+      showIf: (options) => options.seriesType !== 'flamegraph',
     });
 
     // The treemap shows this number of levels, and a click on a parent shows the levels below it.

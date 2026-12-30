@@ -1,7 +1,8 @@
-import { type DataFrame, FieldColorModeId, FieldType, toDataFrame } from '@grafana/data';
+import { type DataFrame, FieldColorModeId, FieldType, ThresholdsMode, toDataFrame } from '@grafana/data';
 import { render } from '@testing-library/react';
 import { normalizeCanvasEvents, SERIES_ZLEVEL } from 'test/canvas';
 import { getComponent, getSeriesCanvasEvents, height, width } from 'test/panel';
+import { type PanelOptions } from 'types';
 
 // Baselines of a treemap and a sunburst for each by-series color scheme (#197).
 // The test helper pins palette-classic on a field without a color, so the scheme
@@ -46,12 +47,42 @@ const profileWith = (columns: number) =>
     })),
   });
 
-const renderScheme = async (seriesType: 'treemap' | 'sunburst' | 'flamegraph', frame: DataFrame) => {
+// Size and color from different fields (#726): the panels of the row "Color by field" of the Hierarchy dashboard.
+const requestsAndErrors = () =>
+  toDataFrame({
+    fields: [
+      { name: 'region', type: FieldType.string, values: ['Europe', 'Europe', 'Americas', 'Americas'] },
+      { name: 'country', type: FieldType.string, values: ['Germany', 'Spain', 'USA', 'Brazil'] },
+      { name: 'requests', type: FieldType.number, values: [730, 260, 1110, 330] },
+      {
+        name: 'error rate',
+        type: FieldType.number,
+        values: [1.2, 6.5, 2.8, 9.1],
+        config: {
+          color: { mode: FieldColorModeId.Thresholds },
+          thresholds: {
+            mode: ThresholdsMode.Absolute,
+            steps: [
+              { value: -Infinity, color: 'green' },
+              { value: 2, color: 'yellow' },
+              { value: 5, color: 'red' },
+            ],
+          },
+        },
+      },
+    ],
+  });
+
+const renderScheme = async (
+  seriesType: 'treemap' | 'sunburst' | 'flamegraph',
+  frame: DataFrame,
+  options: Partial<PanelOptions> = {}
+) => {
   const { container } = render(
     getComponent(
       [frame],
       seriesType,
-      { zLevel: { series: SERIES_ZLEVEL }, animation: { enabled: false } },
+      { zLevel: { series: SERIES_ZLEVEL }, animation: { enabled: false }, ...options },
       undefined,
       undefined,
       'hierarchy'
@@ -64,6 +95,13 @@ describe('hierarchy color scheme canvas renders', () => {
   describe.each(['treemap', 'sunburst'] as const)('%s', (seriesType) => {
     it.each(schemes)('%s', async (_name, mode, fixedColor) => {
       const { defaultEvents, seriesEvents } = await renderScheme(seriesType, frameWith(mode, fixedColor));
+      expect(normalizeCanvasEvents(seriesEvents)).toMatchCanvasSnapshot(defaultEvents, { width, height });
+    });
+
+    it('Color by field', async () => {
+      const { defaultEvents, seriesEvents } = await renderScheme(seriesType, requestsAndErrors(), {
+        colorByField: 'error rate',
+      });
       expect(normalizeCanvasEvents(seriesEvents)).toMatchCanvasSnapshot(defaultEvents, { width, height });
     });
   });

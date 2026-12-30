@@ -8354,6 +8354,12 @@
         "schema": { "type": "array", "items": { "type": "string" } }
       },
       {
+        "path": "colorByField",
+        "description": "The number field whose value colors each node. The Color scheme of that field must color by value, for example From thresholds. When not set, the size field sets the colors.",
+        "tier": "default",
+        "schema": { "type": "string" }
+      },
+      {
         "path": "hierarchyLeafDepth",
         "description": "The number of levels that the treemap shows at one time. Click a parent to see the levels below it.",
         "tier": "default",
@@ -8933,6 +8939,12 @@
         "tier": "default",
         "default": [],
         "schema": { "type": "array", "items": { "type": "string" } }
+      },
+      {
+        "path": "colorByField",
+        "description": "The number field whose value colors each node. The Color scheme of that field must color by value, for example From thresholds. When not set, the size field sets the colors.",
+        "tier": "default",
+        "schema": { "type": "string" }
       },
       {
         "path": "sort",

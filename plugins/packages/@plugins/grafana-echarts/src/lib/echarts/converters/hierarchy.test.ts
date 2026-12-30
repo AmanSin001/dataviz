@@ -2,6 +2,7 @@ import { createTheme, type DataFrame, FieldType, toDataFrame } from '@grafana/da
 import {
   countLevels,
   frameToHierarchy,
+  getHierarchyColorField,
   getHierarchyValueFields,
   type HierarchyNode,
   isFlameGraphFrame,
@@ -201,6 +202,63 @@ describe('frameToHierarchy (nested set)', () => {
         },
       ],
     });
+  });
+});
+
+describe('Color by field', () => {
+  const table = (errors: Array<number | null> = [1, 4, 10]) =>
+    toDataFrame({
+      fields: [
+        { name: 'region', type: FieldType.string, values: ['EU', 'EU', 'US'] },
+        { name: 'country', type: FieldType.string, values: ['DE', 'FR', 'NY'] },
+        { name: 'requests', type: FieldType.number, values: [300, 100, 50] },
+        { name: 'errors', type: FieldType.number, values: errors, config: { displayName: 'Error rate' } },
+      ],
+    });
+  const colorValues = (frames: DataFrame[], name?: string) =>
+    frameToHierarchy(frames, theme, undefined, undefined, name)!.roots.map(({ colorValue, children = [] }) => [
+      colorValue,
+      children.map((child) => child.colorValue),
+    ]);
+
+  it.each(['errors', 'Error rate'])('gives a leaf the value of its row, and a parent the weighted mean: %s', (name) => {
+    // (300 * 1 + 100 * 4) / 400
+    expect(colorValues([table()], name)).toEqual([
+      [1.75, [1, 4]],
+      [10, [10]],
+    ]);
+  });
+
+  it('leaves a missing value out of the mean', () => {
+    expect(colorValues([table([null, 4, null])], 'errors')).toEqual([
+      [4, [null, 4]],
+      [null, [null]],
+    ]);
+  });
+
+  it.each([undefined, 'missing', 'country'])('gives no color value for the field name %s', (name) => {
+    expect(frameToHierarchy([table()], theme, undefined, undefined, name)).toEqual(frameToHierarchy([table()], theme));
+    expect(getHierarchyColorField([table()], name)).toBeUndefined();
+  });
+
+  it('reduces the color field of a time series with the same calculation', () => {
+    const frame = toDataFrame({
+      fields: [
+        { name: 'time', type: FieldType.time, values: [1, 2] },
+        { name: 'requests', type: FieldType.number, values: [10, 30] },
+        { name: 'errors', type: FieldType.number, values: [2, 4] },
+      ],
+    });
+    const reduceOptions = { calcs: ['mean'], fields: 'requests' };
+    const [root] = frameToHierarchy([frame], theme, undefined, reduceOptions, 'errors')!.roots;
+    expect(root).toMatchObject({ value: 20, colorValue: 3 });
+  });
+
+  it('does nothing for a flame graph frame', () => {
+    expect(getHierarchyColorField([nestedSetFrame()], 'self')).toBeUndefined();
+    expect(frameToHierarchy([nestedSetFrame()], theme, undefined, undefined, 'self')).toEqual(
+      frameToHierarchy([nestedSetFrame()], theme)
+    );
   });
 });
 

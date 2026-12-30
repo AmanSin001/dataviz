@@ -329,6 +329,8 @@ export interface HierarchyTreeItem {
   name: string;
   value?: number;
   self?: number;
+  /** The value of the Color by field (`HierarchyNode.colorValue`). */
+  colorValue?: number | null;
   /** The part of `value` of the comparison profile, in a diff profile (`HierarchyNode.valueRight`). */
   valueRight?: number;
   itemStyle?: { color: string };
@@ -354,6 +356,8 @@ export interface HierarchyTooltipContext {
   total?: number;
   /** The part of `total` of the comparison profile, in a diff profile. */
   totalRight?: number;
+  /** The display name and the formatter of the Color by field, for its row. */
+  colorBy?: { label: string; formatValue: ValueFormatter };
   /** The numeric fields sizing the nodes; the footer resolves the data links of the field of the node. */
   valueFields?: Field[];
   /** The overrides that can hide the tooltip of a node by its name (`custom.hideFrom.tooltip`). */

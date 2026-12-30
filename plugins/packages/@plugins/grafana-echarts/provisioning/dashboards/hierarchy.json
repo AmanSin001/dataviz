@@ -1491,6 +1491,191 @@
       "targets": [{ "datasource": { "type": "datasource", "uid": "-- Dashboard --" }, "panelId": 36, "refId": "A" }],
       "title": "Sunburst: 2,500 levels",
       "type": "grafana-echartshierarchy-panel"
+    },
+    {
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 123
+      },
+      "id": 40,
+      "title": "Color by field (#726)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "trlxrdZVk"
+      },
+      "description": "Requests gives the size of each node, and error rate its color. A parent has the mean error rate of its leaves, weighted by requests.",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 124
+      },
+      "id": 41,
+      "options": {
+        "seriesType": "treemap",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single"
+        },
+        "colorByField": "error rate"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "A",
+          "scenarioId": "csv_content",
+          "csvContent": "region,country,requests,error rate\nEurope,Germany,730,1.2\nEurope,France,630,0.4\nEurope,Spain,260,6.5\nAmericas,USA,1110,2.8\nAmericas,Brazil,330,9.1\nAsia,Japan,770,0.2\nAsia,India,450,4.4"
+        }
+      ],
+      "title": "Treemap: size from requests, color from error rate",
+      "type": "grafana-echartshierarchy-panel",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error rate"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 2
+                    },
+                    {
+                      "color": "red",
+                      "value": 5
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "trlxrdZVk"
+      },
+      "description": "Requests gives the size of each node, and error rate its color. A parent has the mean error rate of its leaves, weighted by requests.",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 124
+      },
+      "id": 42,
+      "options": {
+        "seriesType": "sunburst",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single"
+        },
+        "colorByField": "error rate"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "A",
+          "scenarioId": "csv_content",
+          "csvContent": "region,country,requests,error rate\nEurope,Germany,730,1.2\nEurope,France,630,0.4\nEurope,Spain,260,6.5\nAmericas,USA,1110,2.8\nAmericas,Brazil,330,9.1\nAsia,Japan,770,0.2\nAsia,India,450,4.4"
+        }
+      ],
+      "title": "Sunburst: size from requests, color from error rate",
+      "type": "grafana-echartshierarchy-panel",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error rate"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 2
+                    },
+                    {
+                      "color": "red",
+                      "value": 5
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "refresh": "",

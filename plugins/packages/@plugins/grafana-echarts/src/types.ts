@@ -298,7 +298,8 @@ export interface PanelOptions
 
   /**
    * Name of the field whose display color colors each bar (core Bar chart `colorByField`). On the multivariate
-   * panel, the name of the axis whose value colors each row (see `frameToMultivariate`).
+   * panel, the name of the axis whose value colors each row (see `frameToMultivariate`). On the hierarchy panel,
+   * the number field that colors each node of a treemap or a sunburst (see `frameToHierarchy`).
    */
   colorByField?: string;
 
