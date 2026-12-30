@@ -992,6 +992,8 @@ export const cartesianChartModule: ChartModule = {
     // One set of frames for the legend and the percent fields: the set holds the fields by identity.
     const frames = cartesianTimeFrames(ctx);
     const { percentFields } = getBarFieldSets(collectTimeSeriesFields(frames), ctx, true);
+    // On a number x axis, a field that an override hides from the viz is not a series, as core XY chart.
+    const unlistHidden = !framesHaveTimeField(frames) && !ctx.options.legendListsHiddenFields;
     return buildTimeSeriesLegendItems(
       frames,
       ctx.theme,
@@ -999,7 +1001,8 @@ export const cartesianChartModule: ChartModule = {
       ctx.fieldConfig,
       ctx.timeZone,
       percentFields,
-      ctx.seriesNames
+      ctx.seriesNames,
+      unlistHidden
     );
   },
 };
