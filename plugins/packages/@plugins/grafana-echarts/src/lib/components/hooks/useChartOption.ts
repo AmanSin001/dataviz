@@ -1,4 +1,5 @@
 import { debug, LOG_LEVELS } from 'development';
+import { type XYZoom } from 'lib/echarts/axes/types';
 import { type ChartContext, type EChartBuildOption } from 'lib/echarts/charts/types';
 import { type EChartsType } from 'lib/echarts/echarts';
 import { applyGeoView, type GeoViewState, readLiveGeoView } from 'lib/echarts/geo/liveView';
@@ -45,6 +46,8 @@ interface Options {
   updateAxesOnResize?: boolean;
   /** The frame that the user zoomed into, for a chart with `ChartModule.getViewport` (`useFlameGraphZoom`). */
   viewRoot?: string;
+  /** The limits of the axes after a drag zoom (`useXYZoom`). A new value builds the option again. */
+  zoom?: XYZoom;
   /** Receives hovered tooltip content; threaded into the option's formatters. */
   tooltipSink: TooltipSink;
   /** The time under the cursor, for a family whose tooltip needs the hovered point. */
@@ -148,6 +151,7 @@ export function useChartOption(
     measureGrid = false,
     updateAxesOnResize = false,
     viewRoot,
+    zoom,
     tooltipSink,
     tooltipPointerTime,
     reportTooltipTrigger,
@@ -191,6 +195,7 @@ export function useChartOption(
     gridWidth,
     plotTop,
     viewRoot,
+    zoom,
     tooltipSink,
     tooltipPointerTime,
     reportTooltipTrigger,
@@ -218,6 +223,7 @@ export function useChartOption(
       gridWidth,
       plotTop,
       viewRoot,
+      zoom,
       tooltipSink,
       tooltipPointerTime,
       reportTooltipTrigger,
@@ -232,6 +238,7 @@ export function useChartOption(
     tooltipSink,
     tooltipPointerTime,
     viewRoot,
+    zoom,
   ]);
 
   // A size measured before its font loads uses the fallback font. Draw the panel again when the document
@@ -408,6 +415,7 @@ export function useChartOption(
     treemapRoot,
     variant,
     viewRoot,
+    zoom,
   ]);
 
   // A new size gets the axes of a new option, and the series stay. The effect above has already set the axes when
